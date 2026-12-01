@@ -11,6 +11,7 @@ import { EtapaTarefasCard } from "@/components/cronograma/EtapaTarefasCard";
 import { EtapaFormDialog } from "@/components/materiais/EtapaFormDialog";
 import { useObraAtiva } from "@/contexts/useObraAtiva";
 import { useEtapas } from "@/hooks/useMateriais";
+import { SeEditavel } from "@/components/obras/SeEditavel";
 
 export function CronogramaPage() {
   const { obraAtivaId } = useObraAtiva();
@@ -44,9 +45,11 @@ export function CronogramaPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-100">Cronograma</h1>
           <p className="text-sm text-slate-400">Tarefas por etapa e acompanhamento físico da obra.</p>
         </div>
-        <Button onClick={() => setEtapaFormOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" /> Nova etapa
-        </Button>
+        <SeEditavel>
+          <Button onClick={() => setEtapaFormOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" /> Nova etapa
+          </Button>
+        </SeEditavel>
       </header>
 
       {isError && (

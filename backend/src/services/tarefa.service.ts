@@ -4,6 +4,8 @@
 
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 import type { CreateTarefaInput, UpdateTarefaInput } from "../schemas/tarefa.schema.js";
 
 type StatusTarefa = NonNullable<CreateTarefaInput["status"]>;
@@ -33,30 +35,42 @@ export function resolverDataConclusao(
 
 export class TarefaService {
   /** Garante que a etapa existe e pertence a uma obra do usuário. */
-  private async assertEtapaDoUsuario(etapaId: string, usuarioId: string): Promise<void> {
+  private async assertEtapaDoUsuario(
+    etapaId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ): Promise<void> {
     const etapa = await prisma.etapa.findFirst({
-      where: { id: etapaId, obra: { usuarioId } },
-      select: { id: true },
+      where: { id: etapaId, obra: obraVisivel(usuarioId) },
+      select: { id: true, obraId: true },
     });
     if (!etapa) {
       throw new AppError("Etapa não encontrada.", 404);
     }
+    if (nivel !== "LEITURA") await exigirAcesso(etapa.obraId, usuarioId, nivel);
   }
 
   /** Busca uma tarefa garantindo o ownership pela cadeia etapa -> obra. */
-  private async buscarTarefaDoUsuario(tarefaId: string, usuarioId: string) {
-    const tarefa = await prisma.tarefa.findFirst({
-      where: { id: tarefaId, etapa: { obra: { usuarioId } } },
+  private async buscarTarefaDoUsuario(
+    tarefaId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ) {
+    const encontrada = await prisma.tarefa.findFirst({
+      where: { id: tarefaId, etapa: { obra: obraVisivel(usuarioId) } },
+      include: { etapa: { select: { obraId: true } } },
     });
-    if (!tarefa) {
+    if (!encontrada) {
       throw new AppError("Tarefa não encontrada.", 404);
     }
+    const { etapa, ...tarefa } = encontrada; // a resposta não muda de formato
+    if (nivel !== "LEITURA") await exigirAcesso(etapa.obraId, usuarioId, nivel);
     return tarefa;
   }
 
   /** Cria uma tarefa na etapa informada (validando ownership). */
   public async criar(etapaId: string, usuarioId: string, data: CreateTarefaInput) {
-    await this.assertEtapaDoUsuario(etapaId, usuarioId);
+    await this.assertEtapaDoUsuario(etapaId, usuarioId, "EDICAO");
 
     return prisma.tarefa.create({
       data: {
@@ -98,7 +112,7 @@ export class TarefaService {
    * limpa ao reabrir).
    */
   public async atualizar(tarefaId: string, usuarioId: string, data: UpdateTarefaInput) {
-    const atual = await this.buscarTarefaDoUsuario(tarefaId, usuarioId);
+    const atual = await this.buscarTarefaDoUsuario(tarefaId, usuarioId, "EDICAO");
 
     const dataConclusao = resolverDataConclusao(
       atual.status,
@@ -115,7 +129,7 @@ export class TarefaService {
 
   /** Remove uma tarefa (validando ownership). */
   public async remover(tarefaId: string, usuarioId: string): Promise<void> {
-    await this.buscarTarefaDoUsuario(tarefaId, usuarioId);
+    await this.buscarTarefaDoUsuario(tarefaId, usuarioId, "EDICAO");
     await prisma.tarefa.delete({ where: { id: tarefaId } });
   }
 }

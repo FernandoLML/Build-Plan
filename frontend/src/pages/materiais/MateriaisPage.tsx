@@ -35,6 +35,7 @@ import { MaterialDetailPanel } from "@/components/materiais/MaterialDetailPanel"
 import type { VinculoResumo } from "@/components/materiais/MaterialDetailPanel";
 import type { Material } from "@/types/material";
 import { calcularSaldoMaterial } from "@/lib/suprimentos";
+import { SeEditavel } from "@/components/obras/SeEditavel";
 
 const TH = "text-xs font-semibold uppercase tracking-wider text-slate-400";
 
@@ -119,9 +120,11 @@ export function MateriaisPage() {
             Gestão central de insumos e alocação por etapa construtiva.
           </p>
         </div>
-        <Button onClick={abrirCriacao}>
-          <Plus className="mr-1 h-4 w-4" /> Novo material
-        </Button>
+        <SeEditavel>
+          <Button onClick={abrirCriacao}>
+            <Plus className="mr-1 h-4 w-4" /> Novo material
+          </Button>
+        </SeEditavel>
       </header>
 
       {/* Barra de filtros */}
@@ -180,9 +183,11 @@ export function MateriaisPage() {
           <Package className="mx-auto h-10 w-10 text-slate-600" />
           <p className="mt-3 font-medium text-slate-200">Catálogo vazio</p>
           <p className="text-sm text-slate-500">Importe o memorial ou cadastre um material para começar.</p>
-          <Button className="mt-4" onClick={abrirCriacao}>
-            <Plus className="mr-1 h-4 w-4" /> Novo material
-          </Button>
+          <SeEditavel>
+            <Button className="mt-4" onClick={abrirCriacao}>
+              <Plus className="mr-1 h-4 w-4" /> Novo material
+            </Button>
+          </SeEditavel>
         </div>
       )}
 

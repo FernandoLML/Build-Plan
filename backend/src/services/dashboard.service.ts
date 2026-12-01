@@ -5,7 +5,8 @@
 
 import { Prisma, StatusVinculo } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { AppError } from "../errors/app-error.js";
+import { exigirAcesso } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 
 interface ContagemPercentual {
   quantidade: number;
@@ -33,14 +34,12 @@ export interface DashboardObra {
 
 export class DashboardService {
   /** Garante que a obra existe e pertence ao usuário. Lança 404 caso contrário. */
-  private async assertObraDoUsuario(obraId: string, usuarioId: string): Promise<void> {
-    const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
-      select: { id: true },
-    });
-    if (!obra) {
-      throw new AppError("Obra não encontrada.", 404);
-    }
+  private async assertObraDoUsuario(
+    obraId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ): Promise<void> {
+    await exigirAcesso(obraId, usuarioId, nivel);
   }
 
   private static percentual(parte: number, total: number): number {

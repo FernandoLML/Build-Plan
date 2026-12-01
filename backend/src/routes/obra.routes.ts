@@ -12,6 +12,7 @@ import { obraListaRoutes } from "./lista-compras.routes.js";
 import { obraMemorialRoutes } from "./memorial.routes.js";
 import { obraDashboardRoutes } from "./dashboard.routes.js";
 import { obraLogRoutes } from "./log.routes.js";
+import { obraMembroRoutes } from "./membro.routes.js";
 
 const obraRoutes = Router();
 
@@ -41,5 +42,8 @@ obraRoutes.use("/:obraId/dashboard", obraDashboardRoutes);
 
 // Logs de rastreabilidade da obra (Tela 6): /api/obras/:obraId/logs (herda o authMiddleware).
 obraRoutes.use("/:obraId/logs", obraLogRoutes);
+
+// Membros da obra: /api/obras/:obraId/membros (Docs/plano-membros-obra.md).
+obraRoutes.use("/:obraId/membros", obraMembroRoutes);
 
 export { obraRoutes };

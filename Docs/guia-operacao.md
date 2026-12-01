@@ -136,6 +136,17 @@ Todas as rotas ficam sob `/api` ([backend/src/app.ts](../backend/src/app.ts), li
 | `GET /api/vinculos/:id/logs` | `vinculo.routes.ts:27` | `logController.porVinculo` | `api/rastreabilidade.ts:20` |
 | `GET /api/obras/:obraId/logs` | `log.routes.ts:13` | `logController.porObra` | — |
 
+### Membros da obra
+
+O dono gerencia; qualquer participante lista; um membro pode remover a si mesmo (sair da obra). Autorização em `services/acesso-obra.ts`.
+
+| Método e caminho | Rota | Controller | Frontend |
+|---|---|---|---|
+| `GET /api/obras/:obraId/membros` | `membro.routes.ts:11` | `membroController.listar` | `api/membros.ts` (`listar`) |
+| `POST /api/obras/:obraId/membros` | `membro.routes.ts:12` | `membroController.adicionar` | `api/membros.ts` (`adicionar`) |
+| `PATCH /api/obras/:obraId/membros/:usuarioId` | `membro.routes.ts:13` | `membroController.alterarPapel` | `api/membros.ts` (`alterarPapel`) |
+| `DELETE /api/obras/:obraId/membros/:usuarioId` | `membro.routes.ts:14` | `membroController.remover` | `api/membros.ts` (`remover`) |
+
 ### Compras, exportação e SINAPI
 
 | Método e caminho | Rota | Controller | Frontend |

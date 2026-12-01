@@ -63,9 +63,13 @@ export class ContaService {
       throw new AppError("Senha incorreta.", 400);
     }
 
+    // As obras do usuário saem com tudo dentro (cascata, inclusive os logs
+    // delas). Nas obras de outras pessoas em que ele participou, os logs que
+    // ele gerou ficam, com o autor nulo (onDelete: SetNull): o histórico da
+    // obra continua, sem o vínculo com a pessoa (LGPD). A participação dele
+    // (ObraMembro) sai em cascata com o usuário.
     await prisma.$transaction([
       prisma.obra.deleteMany({ where: { usuarioId } }),
-      prisma.logRastreabilidade.deleteMany({ where: { usuarioId } }),
       prisma.usuario.delete({ where: { id: usuarioId } }),
     ]);
   }

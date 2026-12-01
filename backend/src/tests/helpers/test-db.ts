@@ -34,6 +34,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.$executeRawUnsafe(`
     TRUNCATE TABLE
       "log_rastreabilidade",
+      "obra_membro",
       "item_compra",
       "lista_compras",
       "vinculo_material_etapa",

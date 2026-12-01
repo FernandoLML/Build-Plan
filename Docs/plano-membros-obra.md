@@ -1,6 +1,21 @@
 # Plano: mais de um usuário por obra
 
-> Status: **planejado, não implementado** (decidido em 22/11/2026, para depois da prova de autoria).
+> Status: **implementado** em 01/12/2026 (planejado em 22/11/2026).
+
+## O que foi implementado
+
+| Parte | Onde |
+|---|---|
+| Tabela `obra_membro` e log com autor opcional | `backend/prisma/schema.prisma`, migração `20261201120000_membros_da_obra` |
+| Ponto único de autorização | `backend/src/services/acesso-obra.ts` (`obraVisivel`, `papelNaObra`, `exigirAcesso`) |
+| Filtros trocados nos services | etapa, material, memorial, dashboard, tarefa, item-compra, lista-compras, vínculo, log, exportação, obra |
+| Rotas de membros | `routes/membro.routes.ts`, `controllers/membro.controller.ts`, `services/membro.service.ts`, `schemas/membro.schema.ts` |
+| `meuPapel` nas obras | `services/obra.service.ts` (`GET /api/obras` e `GET /api/obras/:id`) |
+| Exclusão de conta preservando o histórico alheio | `services/conta.service.ts` |
+| Testes | `backend/src/tests/membro.spec.ts` (gestão de membros, matriz de leitura/escrita por papel, log após exclusão de conta) |
+| Frontend | `components/obras/MembrosDialog.tsx`, `hooks/useMembros.ts`, `hooks/usePermissaoObra.ts`, `components/obras/SeEditavel.tsx`, selo no `ObraCard`, aviso de somente leitura no `AppLayout` |
+
+Diferença em relação ao plano: no frontend, o proprietário vê um aviso de somente leitura e os botões principais de criação (nova etapa, novo material, gerar lista, mudar status, editar e excluir obra) ficam escondidos. Ações secundárias dentro de diálogos continuam visíveis, mas o backend responde 403 e a tela mostra a mensagem. O campo global `Usuario.papel` continua no banco, sem uso na autorização.
 > Fecha a lacuna "papéis gestor e proprietário sem autorização" registrada em [aderencia-rfc.md](aderencia-rfc.md).
 
 ## Objetivo

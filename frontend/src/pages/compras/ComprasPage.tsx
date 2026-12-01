@@ -14,6 +14,7 @@ import { GerarListaDialog } from "@/components/compras/GerarListaDialog";
 import { InformarPrecoDialog } from "@/components/compras/InformarPrecoDialog";
 import { ExportacaoCard } from "@/components/compras/ExportacaoCard";
 import type { ItemCompra } from "@/types/compras";
+import { SeEditavel } from "@/components/obras/SeEditavel";
 
 export function ComprasPage() {
   const { obraAtivaId } = useObraAtiva();
@@ -61,9 +62,11 @@ export function ComprasPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-100">Lista de Compras</h1>
           <p className="text-sm text-slate-400">Plano de aquisições por etapa, com preços e exportação.</p>
         </div>
-        <Button onClick={() => setGerarOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" /> Gerar lista
-        </Button>
+        <SeEditavel>
+          <Button onClick={() => setGerarOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" /> Gerar lista
+          </Button>
+        </SeEditavel>
       </header>
 
       {listas.isLoading && (
@@ -86,9 +89,11 @@ export function ComprasPage() {
           <ShoppingCart className="mx-auto h-10 w-10 text-slate-600" />
           <p className="mt-3 font-medium text-slate-200">Nenhuma lista gerada</p>
           <p className="text-sm text-slate-500">Gere uma lista a partir de uma etapa com materiais vinculados.</p>
-          <Button className="mt-4" onClick={() => setGerarOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" /> Gerar lista
-          </Button>
+          <SeEditavel>
+            <Button className="mt-4" onClick={() => setGerarOpen(true)}>
+              <Plus className="mr-1 h-4 w-4" /> Gerar lista
+            </Button>
+          </SeEditavel>
         </div>
       )}
 

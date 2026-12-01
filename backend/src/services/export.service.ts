@@ -5,6 +5,7 @@
 
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { obraVisivel } from "./acesso-obra.js";
 import {
   nomeArquivoExportacao,
   paraItemExportacao,
@@ -69,7 +70,7 @@ export class ExportService {
   /** Gera a string CSV da lista de compras, validando ownership (404). */
   public async exportarListaComprasCsv(listaId: string, usuarioId: string): Promise<string> {
     const lista = await prisma.listaCompras.findFirst({
-      where: { id: listaId, obra: { usuarioId } },
+      where: { id: listaId, obra: obraVisivel(usuarioId) },
       include: { itens: { orderBy: { createdAt: "asc" } } },
     });
 
@@ -115,7 +116,7 @@ export class ExportService {
    */
   private async carregarDadosExportacao(listaId: string, usuarioId: string): Promise<ListaComprasExportacao> {
     const lista = await prisma.listaCompras.findFirst({
-      where: { id: listaId, obra: { usuarioId } },
+      where: { id: listaId, obra: obraVisivel(usuarioId) },
       include: {
         obra: { select: { nome: true } },
         etapa: { select: { nome: true } },

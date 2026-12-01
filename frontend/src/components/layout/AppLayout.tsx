@@ -5,6 +5,7 @@ import { Link, Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { useObraAtiva } from "@/contexts/useObraAtiva";
 import { useObras } from "@/hooks/useObras";
+import { NOME_PAPEL } from "@/types/obra";
 
 export function AppLayout() {
   const { obraAtivaId } = useObraAtiva();
@@ -35,6 +36,14 @@ export function AppLayout() {
         </header>
 
         <main className="mx-auto max-w-7xl px-8 py-8">
+          {obraAtiva?.meuPapel === "PROPRIETARIO" && (
+            <p
+              role="status"
+              className="mb-6 rounded-md border border-indigo-500/20 bg-indigo-500/10 px-4 py-2 text-sm text-indigo-200"
+            >
+              Você acompanha esta obra como {NOME_PAPEL.PROPRIETARIO}: pode visualizar e exportar, mas não alterar.
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

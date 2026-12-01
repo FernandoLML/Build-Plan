@@ -9,6 +9,7 @@
 import { Prisma, StatusVinculo } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
 import type { CreateVinculoInput } from "../schemas/vinculo.schema.js";
 import { travarMaterial, somarVinculado, formatarQuantidade } from "./material-saldo.js";
 
@@ -23,12 +24,16 @@ const TRANSICOES_VALIDAS: Record<StatusVinculo, StatusVinculo[]> = {
 export class VinculoMaterialService {
   /** Busca um vínculo garantindo o ownership pela cadeia etapa -> obra. */
   private async buscarVinculoDoUsuario(vinculoId: string, usuarioId: string) {
-    const vinculo = await prisma.vinculoMaterialEtapa.findFirst({
-      where: { id: vinculoId, etapa: { obra: { usuarioId } } },
+    const encontrado = await prisma.vinculoMaterialEtapa.findFirst({
+      where: { id: vinculoId, etapa: { obra: obraVisivel(usuarioId) } },
+      include: { etapa: { select: { obraId: true } } },
     });
-    if (!vinculo) {
+    if (!encontrado) {
       throw new AppError("Vínculo não encontrado.", 404);
     }
+    // Usado para mudar status e remover: as duas são escritas.
+    const { etapa, ...vinculo } = encontrado;
+    await exigirAcesso(etapa.obraId, usuarioId, "EDICAO");
     return vinculo;
   }
 
@@ -40,15 +45,16 @@ export class VinculoMaterialService {
    */
   public async criar(usuarioId: string, data: CreateVinculoInput) {
     const material = await prisma.material.findFirst({
-      where: { id: data.materialId, obra: { usuarioId } },
+      where: { id: data.materialId, obra: obraVisivel(usuarioId) },
       select: { id: true, obraId: true, unidade: true },
     });
     if (!material) {
       throw new AppError("Material não encontrado.", 404);
     }
+    await exigirAcesso(material.obraId, usuarioId, "EDICAO");
 
     const etapa = await prisma.etapa.findFirst({
-      where: { id: data.etapaId, obra: { usuarioId } },
+      where: { id: data.etapaId, obra: obraVisivel(usuarioId) },
       select: { id: true, obraId: true },
     });
     if (!etapa) {
@@ -110,7 +116,7 @@ export class VinculoMaterialService {
   /** Lista os vínculos de uma etapa (validando ownership), com o material. */
   public async listarPorEtapa(etapaId: string, usuarioId: string) {
     const etapa = await prisma.etapa.findFirst({
-      where: { id: etapaId, obra: { usuarioId } },
+      where: { id: etapaId, obra: obraVisivel(usuarioId) },
       select: { id: true },
     });
     if (!etapa) {

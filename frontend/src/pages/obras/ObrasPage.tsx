@@ -9,6 +9,7 @@ import { useObraAtiva } from "@/contexts/useObraAtiva";
 import { useVinculosDaObra } from "@/hooks/useMateriais";
 import { ObraCard } from "@/components/obras/ObraCard";
 import { ObraFormDialog } from "@/components/obras/ObraFormDialog";
+import { MembrosDialog } from "@/components/obras/MembrosDialog";
 import type { Obra } from "@/types/obra";
 
 export function ObrasPage() {
@@ -27,6 +28,7 @@ export function ObrasPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [obraEmEdicao, setObraEmEdicao] = useState<Obra | null>(null);
+  const [obraDosMembros, setObraDosMembros] = useState<Obra | null>(null);
 
   function abrirCriacao() {
     setObraEmEdicao(null);
@@ -80,6 +82,7 @@ export function ObrasPage() {
                 setDialogOpen(true);
               }}
               onExcluir={handleExcluir}
+              onMembros={setObraDosMembros}
             />
           ))}
 
@@ -95,6 +98,11 @@ export function ObrasPage() {
       )}
 
       <ObraFormDialog open={dialogOpen} onOpenChange={setDialogOpen} obra={obraEmEdicao} />
+      <MembrosDialog
+        open={obraDosMembros !== null}
+        onOpenChange={(aberto) => !aberto && setObraDosMembros(null)}
+        obra={obraDosMembros}
+      />
     </div>
   );
 }

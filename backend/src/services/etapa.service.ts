@@ -4,6 +4,8 @@
 
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 import type { CreateEtapaInput, UpdateEtapaInput } from "../schemas/etapa.schema.js";
 
 interface EtapaComProgresso {
@@ -21,30 +23,29 @@ interface EtapaComProgresso {
 
 export class EtapaService {
   /** Garante que a obra existe e pertence ao usuário. Lança 404 caso contrário. */
-  private async assertObraDoUsuario(obraId: string, usuarioId: string): Promise<void> {
-    const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
-      select: { id: true },
-    });
-    if (!obra) {
-      throw new AppError("Obra não encontrada.", 404);
-    }
+  private async assertObraDoUsuario(
+    obraId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ): Promise<void> {
+    await exigirAcesso(obraId, usuarioId, nivel);
   }
 
   /** Busca uma etapa garantindo que sua obra pertence ao usuário. */
-  private async buscarEtapaDoUsuario(etapaId: string, usuarioId: string) {
+  private async buscarEtapaDoUsuario(etapaId: string, usuarioId: string, nivel: NivelAcesso) {
     const etapa = await prisma.etapa.findFirst({
-      where: { id: etapaId, obra: { usuarioId } },
+      where: { id: etapaId, obra: obraVisivel(usuarioId) },
     });
     if (!etapa) {
       throw new AppError("Etapa não encontrada.", 404);
     }
+    await exigirAcesso(etapa.obraId, usuarioId, nivel);
     return etapa;
   }
 
   /** Cria uma etapa na obra informada (validando ownership). */
   public async criar(obraId: string, usuarioId: string, data: CreateEtapaInput) {
-    await this.assertObraDoUsuario(obraId, usuarioId);
+    await this.assertObraDoUsuario(obraId, usuarioId, "EDICAO");
 
     return prisma.etapa.create({
       data: {
@@ -95,7 +96,7 @@ export class EtapaService {
 
   /** Atualiza uma etapa (validando ownership da obra pai). */
   public async atualizar(etapaId: string, usuarioId: string, data: UpdateEtapaInput) {
-    await this.buscarEtapaDoUsuario(etapaId, usuarioId);
+    await this.buscarEtapaDoUsuario(etapaId, usuarioId, "EDICAO");
 
     return prisma.etapa.update({
       where: { id: etapaId },
@@ -105,7 +106,7 @@ export class EtapaService {
 
   /** Remove uma etapa (validando ownership da obra pai). */
   public async remover(etapaId: string, usuarioId: string): Promise<void> {
-    await this.buscarEtapaDoUsuario(etapaId, usuarioId);
+    await this.buscarEtapaDoUsuario(etapaId, usuarioId, "EDICAO");
     await prisma.etapa.delete({ where: { id: etapaId } });
   }
 }
