@@ -7,6 +7,8 @@
 import { OrigemPreco, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 import { sinapiConfig } from "../config/sinapi.config.js";
 import { normalizarCodigoSinapi } from "../modules/sinapi/sinapi.codigo.js";
 
@@ -23,24 +25,31 @@ export class ListaComprasService {
     usuarioId: string,
   ): Promise<{ id: string; obraId: string }> {
     const etapa = await prisma.etapa.findFirst({
-      where: { id: etapaId, obra: { usuarioId } },
+      where: { id: etapaId, obra: obraVisivel(usuarioId) },
       select: { id: true, obraId: true },
     });
     if (!etapa) {
       throw new AppError("Etapa não encontrada.", 404);
     }
+    // Usado só para gerar a lista, que é uma escrita.
+    await exigirAcesso(etapa.obraId, usuarioId, "EDICAO");
     return etapa;
   }
 
   /** Busca uma lista garantindo que a obra pertence ao usuário. */
-  private async buscarListaDoUsuario(listaId: string, usuarioId: string) {
+  private async buscarListaDoUsuario(
+    listaId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ) {
     const lista = await prisma.listaCompras.findFirst({
-      where: { id: listaId, obra: { usuarioId } },
+      where: { id: listaId, obra: obraVisivel(usuarioId) },
       include: { itens: true },
     });
     if (!lista) {
       throw new AppError("Lista de compras não encontrada.", 404);
     }
+    if (nivel !== "LEITURA") await exigirAcesso(lista.obraId, usuarioId, nivel);
     return lista;
   }
 
@@ -144,7 +153,7 @@ export class ListaComprasService {
   /** Lista todas as listas de compras de uma obra, com totais. */
   public async listarPorObra(obraId: string, usuarioId: string) {
     const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
+      where: { id: obraId, ...obraVisivel(usuarioId) },
       select: { id: true },
     });
     if (!obra) {
@@ -162,7 +171,7 @@ export class ListaComprasService {
 
   /** Remove uma lista (e seus itens em cascata) validando ownership. */
   public async remover(listaId: string, usuarioId: string): Promise<void> {
-    await this.buscarListaDoUsuario(listaId, usuarioId);
+    await this.buscarListaDoUsuario(listaId, usuarioId, "EDICAO");
     await prisma.listaCompras.delete({ where: { id: listaId } });
   }
 

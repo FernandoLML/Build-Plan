@@ -7,28 +7,34 @@
 import { OrigemPreco, Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
 import type { AddItemInput, UpdateItemInput } from "../schemas/item-compra.schema.js";
 
 export class ItemCompraService {
   /** Garante que a lista existe e pertence ao usuário. */
   private async assertListaDoUsuario(listaId: string, usuarioId: string): Promise<void> {
     const lista = await prisma.listaCompras.findFirst({
-      where: { id: listaId, obra: { usuarioId } },
-      select: { id: true },
+      where: { id: listaId, obra: obraVisivel(usuarioId) },
+      select: { id: true, obraId: true },
     });
     if (!lista) {
       throw new AppError("Lista de compras não encontrada.", 404);
     }
+    // Todas as operações de item alteram a lista: proprietário recebe 403.
+    await exigirAcesso(lista.obraId, usuarioId, "EDICAO");
   }
 
   /** Busca um item garantindo o ownership pela cadeia lista -> obra. */
   private async buscarItemDoUsuario(itemId: string, usuarioId: string) {
-    const item = await prisma.itemCompra.findFirst({
-      where: { id: itemId, listaCompras: { obra: { usuarioId } } },
+    const encontrado = await prisma.itemCompra.findFirst({
+      where: { id: itemId, listaCompras: { obra: obraVisivel(usuarioId) } },
+      include: { listaCompras: { select: { obraId: true } } },
     });
-    if (!item) {
+    if (!encontrado) {
       throw new AppError("Item de compra não encontrado.", 404);
     }
+    const { listaCompras, ...item } = encontrado;
+    await exigirAcesso(listaCompras.obraId, usuarioId, "EDICAO");
     return item;
   }
 

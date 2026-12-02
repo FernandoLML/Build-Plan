@@ -6,6 +6,8 @@
 import { Prisma, OrigemMaterial } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 import { itemMemorialSchema } from "../schemas/memorial.schema.js";
 import type { ItemMemorialInput } from "../schemas/memorial.schema.js";
 
@@ -81,14 +83,12 @@ function parseQuantidade(bruto: string): number {
 
 export class MemorialService {
   /** Garante que a obra existe e pertence ao usuário. Lança 404 caso contrário. */
-  private async assertObraDoUsuario(obraId: string, usuarioId: string): Promise<void> {
-    const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
-      select: { id: true },
-    });
-    if (!obra) {
-      throw new AppError("Obra não encontrada.", 404);
-    }
+  private async assertObraDoUsuario(
+    obraId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ): Promise<void> {
+    await exigirAcesso(obraId, usuarioId, nivel);
   }
 
   /**
@@ -211,7 +211,7 @@ export class MemorialService {
     usuarioId: string,
     input: { csv?: string; itens?: Record<string, unknown>[] },
   ): Promise<ResultadoExtracao> {
-    await this.assertObraDoUsuario(obraId, usuarioId);
+    await this.assertObraDoUsuario(obraId, usuarioId, "EDICAO");
 
     if (typeof input.csv === "string" && input.csv.trim().length > 0) {
       return this.parseMemorialCSV(input.csv);
@@ -231,7 +231,7 @@ export class MemorialService {
     usuarioId: string,
     itens: ItemMemorialInput[],
   ) {
-    await this.assertObraDoUsuario(obraId, usuarioId);
+    await this.assertObraDoUsuario(obraId, usuarioId, "EDICAO");
 
     if (itens.length === 0) {
       throw new AppError("Nenhum item para importar.", 400);

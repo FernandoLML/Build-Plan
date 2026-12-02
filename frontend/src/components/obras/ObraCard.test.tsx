@@ -19,7 +19,7 @@ const obra: Obra = {
 };
 
 function renderCard(props: Partial<Parameters<typeof ObraCard>[0]> = {}) {
-  const handlers = { onSelecionar: vi.fn(), onEditar: vi.fn(), onExcluir: vi.fn() };
+  const handlers = { onSelecionar: vi.fn(), onEditar: vi.fn(), onExcluir: vi.fn(), onMembros: vi.fn() };
   render(<ObraCard obra={obra} ativa={false} progresso={null} {...handlers} {...props} />);
   return handlers;
 }
@@ -53,5 +53,22 @@ describe("ObraCard", () => {
     expect(onSelecionar).toHaveBeenCalledWith(obra);
     expect(onEditar).toHaveBeenCalledWith(obra);
     expect(onExcluir).toHaveBeenCalledWith(obra);
+  });
+
+  it("obra compartilhada como proprietário: selo, Membros, sem Editar nem Excluir", async () => {
+    const { onMembros } = renderCard({ obra: { ...obra, meuPapel: "PROPRIETARIO" } });
+
+    expect(screen.getByText(/Compartilhada · Proprietário/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Excluir/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Membros/ }));
+    expect(onMembros).toHaveBeenCalledWith(expect.objectContaining({ id: "obra-1" }));
+  });
+
+  it("gestor edita, mas só o dono exclui", () => {
+    renderCard({ obra: { ...obra, meuPapel: "GESTOR" } });
+
+    expect(screen.getByRole("button", { name: /Editar/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Excluir/ })).not.toBeInTheDocument();
   });
 });

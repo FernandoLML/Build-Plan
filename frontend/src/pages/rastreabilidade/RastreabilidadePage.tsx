@@ -19,9 +19,11 @@ import type { VinculoMaterialEtapa } from "@/types/material";
 import { StatusBadge } from "@/components/rastreabilidade/StatusBadge";
 import { MudarStatusDialog } from "@/components/rastreabilidade/MudarStatusDialog";
 import { TimelinePanel } from "@/components/rastreabilidade/TimelinePanel";
+import { usePermissaoObra } from "@/hooks/usePermissaoObra";
 
 export function RastreabilidadePage() {
   const { obraAtivaId } = useObraAtiva();
+  const { podeEditar } = usePermissaoObra();
   const { data: etapas } = useEtapas(obraAtivaId);
   const { vinculos, isLoading } = useVinculosDaObra(obraAtivaId);
 
@@ -108,7 +110,7 @@ export function RastreabilidadePage() {
                         <td className="px-4 py-3 text-right tabular-nums text-slate-200">{v.quantidade}</td>
                         <td className="px-4 py-3"><StatusBadge status={v.status} /></td>
                         <td className="px-4 py-3 text-right">
-                          {proximo ? (
+                          {proximo && podeEditar ? (
                             <Button
                               size="sm"
                               onClick={(e) => {
@@ -119,7 +121,7 @@ export function RastreabilidadePage() {
                               Mudar p/ {STATUS_LABEL[proximo]}
                             </Button>
                           ) : (
-                            <span className="text-xs text-slate-500">Concluído</span>
+                            <span className="text-xs text-slate-500">{proximo ? "—" : "Concluído"}</span>
                           )}
                         </td>
                       </tr>

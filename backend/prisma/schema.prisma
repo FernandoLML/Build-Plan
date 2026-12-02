@@ -69,6 +69,7 @@ model Usuario {
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
   obras             Obra[]
+  participacoes     ObraMembro[]
   logs              LogRastreabilidade[]
   tokensRedefinicao TokenRedefinicaoSenha[]
 
@@ -105,9 +106,29 @@ model Obra {
   etapas        Etapa[]
   materiais     Material[]
   listasCompras ListaCompras[]
+  membros       ObraMembro[]
 
   @@index([usuarioId])
   @@map("obra")
+}
+
+/// Usuário convidado para uma obra que não é dele. O dono continua em
+/// Obra.usuarioId; aqui ficam só os demais, cada um com o papel NESTA obra:
+/// GESTOR altera tudo, PROPRIETARIO (o cliente) só visualiza e exporta.
+/// Ver Docs/plano-membros-obra.md.
+model ObraMembro {
+  id        String       @id @default(uuid())
+  obraId    String       @map("obra_id")
+  usuarioId String       @map("usuario_id")
+  papel     PapelUsuario
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  obra    Obra    @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId, usuarioId]) // a mesma pessoa não entra duas vezes na obra
+  @@index([usuarioId]) // "obras em que sou membro"
+  @@map("obra_membro")
 }
 
 /// Fase/ambiente da obra (ex: fundação, alvenaria, acabamento).
@@ -240,14 +261,16 @@ model ItemCompra {
 model LogRastreabilidade {
   id             String         @id @default(uuid())
   vinculoId      String         @map("vinculo_id")
-  usuarioId      String         @map("usuario_id")
+  /// Nulo quando o autor excluiu a conta: o fato fica no histórico da obra
+  /// (que pode ser de outra pessoa), sem o dado pessoal (LGPD).
+  usuarioId      String?        @map("usuario_id")
   statusAnterior StatusVinculo? @map("status_anterior")
   statusNovo     StatusVinculo  @map("status_novo")
   detalhes       String?
   criadoEm       DateTime       @default(now()) @map("criado_em")
 
   vinculo VinculoMaterialEtapa @relation(fields: [vinculoId], references: [id], onDelete: Cascade)
-  usuario Usuario              @relation(fields: [usuarioId], references: [id])
+  usuario Usuario?             @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
   @@index([vinculoId])
   @@index([usuarioId])

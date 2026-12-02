@@ -1,10 +1,10 @@
 // Caminho: /frontend/src/components/obras/ObraCard.tsx
 // Card de obra (Obsidian Precision): nome + badge, endereço, progresso e ações.
 
-import { CheckCircle2, MapPin, Pencil, Trash2 } from "lucide-react";
+import { CheckCircle2, MapPin, Pencil, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatarData } from "@/lib/format";
-import type { Obra } from "@/types/obra";
+import { NOME_PAPEL, type Obra } from "@/types/obra";
 
 interface ObraCardProps {
   obra: Obra;
@@ -13,9 +13,20 @@ interface ObraCardProps {
   onSelecionar: (obra: Obra) => void;
   onEditar: (obra: Obra) => void;
   onExcluir: (obra: Obra) => void;
+  onMembros: (obra: Obra) => void;
 }
 
-export function ObraCard({ obra, ativa, progresso, onSelecionar, onEditar, onExcluir }: Readonly<ObraCardProps>) {
+export function ObraCard({
+  obra,
+  ativa,
+  progresso,
+  onSelecionar,
+  onEditar,
+  onExcluir,
+  onMembros,
+}: Readonly<ObraCardProps>) {
+  // Botões conforme o papel; o backend recusa (403) de qualquer forma.
+  const papel = obra.meuPapel ?? "DONO";
   return (
     <div
       className={`flex flex-col justify-between rounded-xl border bg-slate-900 p-5 transition-colors ${
@@ -31,6 +42,12 @@ export function ObraCard({ obra, ativa, progresso, onSelecionar, onEditar, onExc
             </span>
           )}
         </div>
+
+        {papel !== "DONO" && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2 py-0.5 text-xs font-medium text-indigo-300">
+            <Users className="h-3.5 w-3.5" /> Compartilhada · {NOME_PAPEL[papel]}
+          </span>
+        )}
 
         {obra.endereco && (
           <p className="flex items-center gap-1.5 text-xs text-slate-400">
@@ -69,17 +86,24 @@ export function ObraCard({ obra, ativa, progresso, onSelecionar, onEditar, onExc
         >
           {ativa ? "Selecionada" : "Selecionar"}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onEditar(obra)}>
-          <Pencil className="mr-1 h-4 w-4" /> Editar
+        <Button size="sm" variant="outline" onClick={() => onMembros(obra)}>
+          <Users className="mr-1 h-4 w-4" /> Membros
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="text-red-400 hover:text-red-300"
-          onClick={() => onExcluir(obra)}
-        >
-          <Trash2 className="mr-1 h-4 w-4" /> Excluir
-        </Button>
+        {papel !== "PROPRIETARIO" && (
+          <Button size="sm" variant="outline" onClick={() => onEditar(obra)}>
+            <Pencil className="mr-1 h-4 w-4" /> Editar
+          </Button>
+        )}
+        {papel === "DONO" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-red-400 hover:text-red-300"
+            onClick={() => onExcluir(obra)}
+          >
+            <Trash2 className="mr-1 h-4 w-4" /> Excluir
+          </Button>
+        )}
       </div>
     </div>
   );

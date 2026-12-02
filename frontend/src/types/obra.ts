@@ -8,10 +8,21 @@ export interface Obra {
   nome: string;
   descricao: string | null;
   endereco: string | null;
-  usuarioId: string;
+  usuarioId: string; // o dono
   createdAt: string; // ISO — serializado pela API
   updatedAt: string;
+  /** Papel do usuário logado nesta obra. Vem em GET /obras e GET /obras/:id. */
+  meuPapel?: PapelNaObra;
 }
+
+/** DONO criou a obra; GESTOR altera tudo; PROPRIETARIO (o cliente) só visualiza. */
+export type PapelNaObra = "DONO" | "GESTOR" | "PROPRIETARIO";
+
+export const NOME_PAPEL: Record<PapelNaObra, string> = {
+  DONO: "Dono",
+  GESTOR: "Gestor",
+  PROPRIETARIO: "Proprietário",
+};
 
 // Formulário de criação/edição. Strings vazias são aceitas no form e
 // convertidas para `undefined` antes do envio (ver toObraPayload).

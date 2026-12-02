@@ -5,35 +5,40 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { exigirAcesso, obraVisivel } from "./acesso-obra.js";
+import type { NivelAcesso } from "./acesso-obra.js";
 import type { CreateMaterialInput, UpdateMaterialInput } from "../schemas/material.schema.js";
 import { travarMaterial, somarVinculado, formatarQuantidade } from "./material-saldo.js";
 
 export class MaterialService {
   /** Garante que a obra existe e pertence ao usuário. Lança 404 caso contrário. */
-  private async assertObraDoUsuario(obraId: string, usuarioId: string): Promise<void> {
-    const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
-      select: { id: true },
-    });
-    if (!obra) {
-      throw new AppError("Obra não encontrada.", 404);
-    }
+  private async assertObraDoUsuario(
+    obraId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ): Promise<void> {
+    await exigirAcesso(obraId, usuarioId, nivel);
   }
 
   /** Busca um material garantindo que sua obra pertence ao usuário. */
-  private async buscarMaterialDoUsuario(materialId: string, usuarioId: string) {
+  private async buscarMaterialDoUsuario(
+    materialId: string,
+    usuarioId: string,
+    nivel: NivelAcesso = "LEITURA",
+  ) {
     const material = await prisma.material.findFirst({
-      where: { id: materialId, obra: { usuarioId } },
+      where: { id: materialId, obra: obraVisivel(usuarioId) },
     });
     if (!material) {
       throw new AppError("Material não encontrado.", 404);
     }
+    if (nivel !== "LEITURA") await exigirAcesso(material.obraId, usuarioId, nivel);
     return material;
   }
 
   /** Cria um material no catálogo da obra (validando ownership). */
   public async criar(obraId: string, usuarioId: string, data: CreateMaterialInput) {
-    await this.assertObraDoUsuario(obraId, usuarioId);
+    await this.assertObraDoUsuario(obraId, usuarioId, "EDICAO");
 
     return prisma.material.create({
       data: {
@@ -70,7 +75,7 @@ export class MaterialService {
    * que o material.
    */
   public async atualizar(materialId: string, usuarioId: string, data: UpdateMaterialInput) {
-    const material = await this.buscarMaterialDoUsuario(materialId, usuarioId);
+    const material = await this.buscarMaterialDoUsuario(materialId, usuarioId, "EDICAO");
     const quantidade = data.quantidade === undefined ? undefined : new Prisma.Decimal(data.quantidade);
 
     return prisma.$transaction(async (tx) => {
@@ -103,7 +108,7 @@ export class MaterialService {
 
   /** Remove um material (validando ownership). */
   public async remover(materialId: string, usuarioId: string): Promise<void> {
-    await this.buscarMaterialDoUsuario(materialId, usuarioId);
+    await this.buscarMaterialDoUsuario(materialId, usuarioId, "EDICAO");
     await prisma.material.delete({ where: { id: materialId } });
   }
 }

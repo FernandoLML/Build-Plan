@@ -6,6 +6,7 @@
 
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../errors/app-error.js";
+import { obraVisivel } from "./acesso-obra.js";
 
 // Projeção do executor exposta na API (nunca inclui o hash de senha).
 const USUARIO_SELECT = { id: true, nome: true, email: true } as const;
@@ -14,7 +15,7 @@ export class LogService {
   /** Timeline de um vínculo específico, validando ownership (404). */
   public async listarPorVinculo(vinculoId: string, usuarioId: string) {
     const vinculo = await prisma.vinculoMaterialEtapa.findFirst({
-      where: { id: vinculoId, etapa: { obra: { usuarioId } } },
+      where: { id: vinculoId, etapa: { obra: obraVisivel(usuarioId) } },
       select: { id: true },
     });
     if (!vinculo) {
@@ -31,7 +32,7 @@ export class LogService {
   /** Visão agregada de rastreabilidade da obra, validando ownership (404). */
   public async listarPorObra(obraId: string, usuarioId: string) {
     const obra = await prisma.obra.findFirst({
-      where: { id: obraId, usuarioId },
+      where: { id: obraId, ...obraVisivel(usuarioId) },
       select: { id: true },
     });
     if (!obra) {

@@ -132,7 +132,7 @@ flowchart LR
 
 | Enum | Valores | Uso |
 |---|---|---|
-| `PapelUsuario` | `GESTOR` (default), `PROPRIETARIO` | Papel do usuário (ainda sem autorização por papel). |
+| `PapelUsuario` | `GESTOR` (default), `PROPRIETARIO` | Papel do membro numa obra (`ObraMembro.papel`): GESTOR altera, PROPRIETARIO só lê. O campo global `Usuario.papel` não é usado na autorização. |
 | `OrigemMaterial` | `MEMORIAL`, `MANUAL` (default) | Procedência do insumo (UC01 vs. cadastro manual). |
 | `StatusVinculo` | `PREVISTO` → `RECEBIDO` → `APLICADO` | Máquina de estados RN01 do vínculo material-etapa. |
 | `StatusTarefa` | `PENDENTE`, `EM_ANDAMENTO`, `CONCLUIDA`, `BLOQUEADA` | Estado de tarefas (M3). |
@@ -145,6 +145,7 @@ flowchart LR
 | Model (tabela) | Campos-chave | Únicos / índices | Relações |
 |---|---|---|---|
 | **Usuario** (`usuario`) | `nome`, `email`, `senhaHash`, `papel`, `consentimentoEm?` (aceite da Política de Privacidade) | `email @unique` | 1:N `Obra` · 1:N `LogRastreabilidade` · 1:N `TokenRedefinicaoSenha` |
+| **ObraMembro** (`obra_membro`) | `obraId`, `usuarioId`, `papel` (GESTOR/PROPRIETARIO) | `@@unique([obraId, usuarioId])` | N:1 `Obra` · N:1 `Usuario` (cascata nos dois); o dono não entra aqui, é `Obra.usuarioId` |
 | **TokenRedefinicaoSenha** (`token_redefinicao_senha`) | `usuarioId`, `tokenHash` (SHA-256 do token), `expiraEm` | `tokenHash @unique` · idx `usuarioId` | N:1 `Usuario` (Cascade). O token real nunca é gravado. |
 | **Obra** (`obra`) | `nome`, `descricao?`, `endereco?`, `usuarioId` | idx `usuarioId` | N:1 `Usuario` (Cascade) · 1:N `Etapa`, `Material`, `ListaCompras` |
 | **Etapa** (`etapa`) | `nome`, `descricao?`, `ordem` (default 0), `dataInicio?`, `dataFim?`, `obraId` | idx `obraId` | N:1 `Obra` (Cascade) · 1:N `Tarefa`, `VinculoMaterialEtapa`, `ListaCompras` |
@@ -349,7 +350,7 @@ Cada recurso exporta tipicamente dois routers: um **aninhado** (ex.: `obraMateri
 | IP do cliente | `app.set("trust proxy", TRUST_PROXY)`: `1` em produção (o Nginx), `0` fora. Sem isso, o rate limit veria todos os clientes com o IP do proxy; com um valor alto demais, o `X-Forwarded-For` seria forjável. |
 | Limites de payload | `express.json({ limit: "1mb" })`; `express.text` para `text/csv`/`text/plain` até 2 MB (UC01). |
 
-**Lacunas conhecidas:** rate limit em memória (vale para uma única instância e zera ao reiniciar), sem refresh token, trocar a senha não invalida os JWT já emitidos (stateless, expiram em 8 h), sem autorização por `papel`, token em `localStorage` no front (trade-off documentado em `lib/token.ts`).
+**Lacunas conhecidas:** rate limit em memória (vale para uma única instância e zera ao reiniciar), sem refresh token, trocar a senha não invalida os JWT já emitidos (stateless, expiram em 8 h), token em `localStorage` no front (trade-off documentado em `lib/token.ts`).
 
 ### 3.4 Tratamento de erros e utilitários
 
