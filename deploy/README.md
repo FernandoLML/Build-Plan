@@ -379,6 +379,23 @@ Enquanto a instância está parada, o disco e o Elastic IP continuam sendo cobra
 
 Nunca use **Terminate**: ele apaga a máquina e o disco com o banco.
 
+### Disco cheio ("no space left on device")
+
+Cada deploy baixa cerca de 1 GB de imagens marcadas com o commit. O `deploy.sh`
+apaga as imagens e o cache de build sem uso depois de cada deploy (e antes do pull,
+se sobrarem menos de 3 GB), e o `verificar-producao.sh` avisa acima de 85% de uso.
+Para limpar à mão:
+
+```bash
+df -h /                      # uso do disco
+docker system df             # quanto é imagem, contêiner, volume e cache
+docker image prune -af       # imagens sem contêiner (as em uso ficam)
+docker builder prune -af     # cache de build
+```
+
+Nunca use `docker system prune --volumes` nem `docker volume prune`: o banco de
+produção está num volume e seria apagado.
+
 ## Limites conhecidos
 
 - O rate limit guarda os contadores em memória: vale para **uma** instância da API

@@ -2,7 +2,7 @@
 # Caminho: /deploy/verificar-producao.sh
 # Confere, de uma vez, se a produção está como deveria: contêineres, versão da
 # API, métricas, Prometheus, Grafana, bloqueio do /metrics na internet, backup
-# agendado e memória. Só lê: não altera nada.
+# agendado, memória e disco. Só lê: não altera nada.
 #
 #   ./verificar-producao.sh                       # checagens internas
 #   ./verificar-producao.sh buildplan-api.duckdns.org   # + checagens pela internet
@@ -22,13 +22,13 @@ BACKUP_DIR="${BACKUP_DIR:-$HOME/backups}"
 COMPOSE=(docker compose -f docker-compose.prod.yml)
 
 falhas=0
-ok()    { printf '  \033[32m✔\033[0m %s\n' "$1"; }
-falha() { printf '  \033[31m✘\033[0m %s\n' "$1"; falhas=$((falhas + 1)); }
-aviso() { printf '  \033[33m!\033[0m %s\n' "$1"; }
-titulo() { printf '\n%s\n' "$1"; }
+ok()     { local msg="$1"; printf '  \033[32m✔\033[0m %s\n' "$msg"; }
+falha()  { local msg="$1"; printf '  \033[31m✘\033[0m %s\n' "$msg"; falhas=$((falhas + 1)); }
+aviso()  { local msg="$1"; printf '  \033[33m!\033[0m %s\n' "$msg"; }
+titulo() { local texto="$1"; printf '\n%s\n' "$texto"; }
 
 # Valor de uma variável do .env (vazio se não existir).
-env_valor() { grep -E "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-; }
+env_valor() { local nome="$1"; grep -E "^${nome}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-; }
 
 titulo "1. Contêineres"
 rodando="$("${COMPOSE[@]}" ps --status running --services 2>/dev/null)"
@@ -54,13 +54,18 @@ if [[ "$saude" == *'"status":"ok"'* ]]; then
 else
   falha "health-check não respondeu em $API_LOCAL/api/health"
 fi
-# Rota criada no PR #29: se não existir, a API está numa versão antiga.
-codigo="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
-  -H 'Content-Type: application/json' -d '{}' "$API_LOCAL/api/auth/esqueci-senha")"
-if [[ "$codigo" == "400" ]]; then
-  ok "versão atual (rota de recuperação de senha existe)"
+# Versão: a migração mais nova do repositório precisa estar aplicada no banco.
+# (As rotas novas ficam atrás do login, então não dá para testar a versão por
+# uma rota sem token; a tabela de migrações do Prisma responde isso.)
+ultima_repo="$(find ../backend/prisma/migrations -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort | tail -n 1)"
+ultima_banco="$("${COMPOSE[@]}" exec -T postgres sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name DESC LIMIT 1"' 2>/dev/null)"
+if [[ -z "$ultima_repo" || -z "$ultima_banco" ]]; then
+  aviso "não foi possível comparar as migrações (repositório: '${ultima_repo}', banco: '${ultima_banco}')"
+elif [[ "$ultima_banco" == "$ultima_repo" ]]; then
+  ok "versão atual (última migração aplicada: $ultima_banco)"
 else
-  falha "versão antiga da API (esqueci-senha respondeu $codigo, esperado 400): rode ./deploy.sh latest"
+  falha "banco na migração $ultima_banco, repositório em $ultima_repo: rode git pull e ./deploy.sh latest"
 fi
 
 titulo "3. Métricas"
@@ -125,8 +130,16 @@ if command -v free > /dev/null; then
   ok "memória: ${usada}/${total} MB · swap: ${swap_usada}/${swap_total} MB"
   [[ "${swap_total:-0}" -gt 0 ]] || falha "swap desligado (a t3.micro precisa dele com o Grafana)"
 fi
-uso_disco="$(df -h / | awk 'NR==2 {print $5}')"
-ok "disco: ${uso_disco} usado"
+# Disco: cada deploy baixa ~1 GB de imagens; acima de 95% o próximo deploy falha.
+uso_disco="$(df -P / | awk 'NR==2 {gsub("%", "", $5); print $5}')"
+livre_disco="$(df -h / | awk 'NR==2 {print $4}')"
+if (( uso_disco >= 95 )); then
+  falha "disco: ${uso_disco}% usado (${livre_disco} livres): rode docker image prune -af e docker builder prune -af"
+elif (( uso_disco >= 85 )); then
+  aviso "disco: ${uso_disco}% usado (${livre_disco} livres): limpe imagens antigas antes do próximo deploy"
+else
+  ok "disco: ${uso_disco}% usado (${livre_disco} livres)"
+fi
 
 titulo "7. Opcionais"
 if [[ -n "$(env_valor SMTP_HOST)" ]]; then ok "SMTP configurado"; else aviso "SMTP não configurado: o link de recuperação de senha não é enviado"; fi
