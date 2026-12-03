@@ -13,7 +13,15 @@
 #      continua na mesma versão);
 #   2. baixa as imagens (o build acontece no CI, não nesta máquina);
 #   3. recria os contêineres: as migrações rodam antes de a API subir;
-#   4. espera a API responder no health-check e falha se ela não subir.
+#   4. espera a API responder no health-check e falha se ela não subir;
+#   5. apaga imagens e cache de build sem uso, para o disco não encher.
+#
+# Por que limpar: cada deploy baixa ~1 GB de imagens marcadas com o commit, e
+# `docker image prune -f` sozinho só remove imagens sem nome, não essas. Em
+# 02/12/2026 o disco chegou a 100% e o deploy falhou com "no space left on device".
+# A limpeza nunca toca em volumes (o banco fica num volume) nem em imagens de
+# contêineres existentes. Rollback continua possível: a imagem é baixada de novo
+# do GHCR.
 
 set -euo pipefail
 
@@ -40,6 +48,19 @@ definir() {
 definir API_IMAGE "${REPOSITORIO}-api:${TAG}"
 definir TOOLS_IMAGE "${REPOSITORIO}-tools:${TAG}"
 
+# Apaga imagens sem contêiner e cache de build. Volumes NÃO são afetados.
+limpar_docker() {
+  docker image prune -af > /dev/null
+  docker builder prune -af > /dev/null 2>&1 || true
+}
+
+# Antes de baixar: se sobrar menos de 3 GB, limpa primeiro para o pull caber.
+livre_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
+if (( livre_kb < 3 * 1024 * 1024 )); then
+  echo "==> Pouco espaço em disco ($((livre_kb / 1024)) MB livres): limpando imagens antigas"
+  limpar_docker
+fi
+
 echo "==> Baixando as imagens (${TAG})"
 "${COMPOSE[@]}" pull --quiet migrate api
 
@@ -50,8 +71,9 @@ echo "==> Aguardando a API responder"
 for tentativa in $(seq 1 30); do
   if curl -fsS --max-time 3 http://127.0.0.1:3333/api/health > /dev/null; then
     echo "OK: API no ar (${TAG})."
-    # Remove imagens antigas sem uso para não encher o disco.
-    docker image prune -f > /dev/null
+    echo "==> Limpando imagens antigas"
+    limpar_docker
+    df -h / | awk 'NR==2 {print "    disco: " $5 " usado, " $4 " livres"}'
     exit 0
   fi
   sleep 2
