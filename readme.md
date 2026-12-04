@@ -192,6 +192,8 @@ Documentação técnica detalhada: [Docs/arquitetura-raio-x.md](Docs/arquitetura
 O que foi entregue de cada requisito do RFC, e o que mudou em relação a ele: [Docs/aderencia-rfc.md](Docs/aderencia-rfc.md).
 Portas, variáveis de ambiente, acesso ao banco (pgAdmin) e o mapa de todas as rotas: [Docs/guia-operacao.md](Docs/guia-operacao.md).
 
+Evidências de cobertura de testes, CI/CD e monitoramento (prints de 03/12/2026): [Docs/evidencias.md](Docs/evidencias.md).
+
 ---
 
 # Sugestão de Melhoria (revisão por Pares)
